@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { PlusCircle, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import CreateProjectModal from "@/components/timeline/CreateProjectModal";
 import EditProjectModal from "@/components/timeline/EditProjectModal";
 
@@ -32,6 +33,13 @@ const statusColors: Record<string, string> = {
 export default function ProjectsTable({ projects }: { projects: Project[] }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Project | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const paginated = useMemo(
+    () => projects.slice((page - 1) * pageSize, page * pageSize),
+    [projects, page, pageSize]
+  );
 
   return (
     <div className="space-y-4">
@@ -64,7 +72,7 @@ export default function ProjectsTable({ projects }: { projects: Project[] }) {
                 </TableCell>
               </TableRow>
             ) : (
-              projects.map((project) => (
+              paginated.map((project) => (
                 <TableRow key={project.id}>
                   <TableCell className="font-medium">{project.name}</TableCell>
                   <TableCell className="text-muted-foreground max-w-xs truncate">
@@ -97,6 +105,14 @@ export default function ProjectsTable({ projects }: { projects: Project[] }) {
           </TableBody>
         </Table>
       </div>
+
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={projects.length}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+      />
 
       <CreateProjectModal open={createOpen} onOpenChange={setCreateOpen} />
       <EditProjectModal

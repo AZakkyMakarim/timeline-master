@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { PlusCircle, Pencil, Settings, Trash2, Loader2 } from "lucide-react";
@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import CreatePICModal from "@/components/timeline/CreatePICModal";
 import EditPICModal from "@/components/timeline/EditPICModal";
 import ManageRolesModal from "@/components/timeline/ManageRolesModal";
@@ -40,6 +41,13 @@ export default function PICTable({
   const [rolesOpen, setRolesOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<User | null>(null);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const paginated = useMemo(
+    () => users.slice((page - 1) * pageSize, page * pageSize),
+    [users, page, pageSize]
+  );
 
   function handleDelete(user: User) {
     if (deletingIds.size > 0) return;
@@ -94,7 +102,7 @@ export default function PICTable({
                 </TableCell>
               </TableRow>
             ) : (
-              users.map((user) => (
+              paginated.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell className="font-medium">{user.name}</TableCell>
                   <TableCell className="text-muted-foreground">
@@ -138,6 +146,14 @@ export default function PICTable({
           </TableBody>
         </Table>
       </div>
+
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={users.length}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+      />
 
       <CreatePICModal
         open={createOpen}

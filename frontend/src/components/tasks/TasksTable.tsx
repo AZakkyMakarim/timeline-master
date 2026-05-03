@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { format, parseISO } from "date-fns";
 import { PlusCircle, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import CreateTaskModal from "@/components/timeline/CreateTaskModal";
 import TaskModal from "@/components/timeline/TaskModal";
 
@@ -62,6 +63,8 @@ export default function TasksTable({
   const [filterStatus, setFilterStatus] = useState("__all__");
   const [createOpen, setCreateOpen] = useState(false);
   const [editTask, setEditTask] = useState<Task | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const userRolesMap = useMemo<Record<string, { id: string; name: string }[]>>(
     () =>
@@ -84,6 +87,14 @@ export default function TasksTable({
       return true;
     });
   }, [tasks, filterProject, filterPIC, filterStatus]);
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => { setPage(1); }, [filterProject, filterPIC, filterStatus]);
+
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page, pageSize]
+  );
 
   const taskForModal = editTask
     ? {
@@ -181,7 +192,7 @@ export default function TasksTable({
                 </TableCell>
               </TableRow>
             ) : (
-              filtered.map((task) => (
+              paginated.map((task) => (
                 <TableRow key={task.id}>
                   <TableCell className="font-medium">{task.title}</TableCell>
                   <TableCell className="text-muted-foreground">
@@ -223,6 +234,14 @@ export default function TasksTable({
           </TableBody>
         </Table>
       </div>
+
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={filtered.length}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+      />
 
       <CreateTaskModal
         open={createOpen}
