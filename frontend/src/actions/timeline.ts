@@ -24,6 +24,25 @@ export async function getProjectsWithTasks() {
   return allProjects;
 }
 
+export async function getProjects() {
+  return db.query.projects.findMany({
+    where: isNull(projects.deletedAt),
+    orderBy: (projects, { asc }) => [asc(projects.name)],
+  });
+}
+
+export async function getAllTasksFlat() {
+  return db.query.tasks.findMany({
+    where: isNull(tasks.deletedAt),
+    with: {
+      project: true,
+      user: true,
+      role: true,
+    },
+    orderBy: (tasks, { asc }) => [asc(tasks.startDate), asc(tasks.title)],
+  });
+}
+
 export async function getUsersWithTasks() {
   const allUsers = await db.query.users.findMany({
     where: isNull(users.deletedAt),
@@ -139,7 +158,7 @@ export async function getAllTasksForPairing() {
 export async function addTaskPair(taskAId: string, taskBId: string) {
   const [a, b] = [taskAId, taskBId].sort();
   await db.insert(taskPairs).values({ taskAId: a, taskBId: b }).onConflictDoNothing();
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -148,7 +167,7 @@ export async function removeTaskPair(taskAId: string, taskBId: string) {
   await db.delete(taskPairs).where(
     and(eq(taskPairs.taskAId, a), eq(taskPairs.taskBId, b))
   );
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -160,7 +179,7 @@ export async function deleteTask(taskId: string) {
   await db.update(tasks)
     .set({ deletedAt: new Date() })
     .where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -182,7 +201,7 @@ export async function updateTask(taskId: string, data: {
     })
     .where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt)));
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -197,7 +216,7 @@ export async function createTask(data: {
   notes?: string;
 }) {
   await db.insert(tasks).values({ ...data, userId: data.userId ?? null, roleId: data.roleId ?? null });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -206,7 +225,7 @@ export async function createProject(data: {
   description?: string;
 }) {
   await db.insert(projects).values({ name: data.name, description: data.description });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -222,7 +241,7 @@ export async function createRole(name: string) {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("Role name is required");
   await db.insert(roles).values({ name: trimmed });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -231,7 +250,7 @@ export async function deleteRole(id: string) {
   await db.update(roles)
     .set({ deletedAt: now, updatedAt: now })
     .where(and(eq(roles.id, id), isNull(roles.deletedAt)));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -242,7 +261,7 @@ export async function createUserWithRoles(data: {
   const [user] = await db.insert(users).values({ name: data.name.trim() }).returning({ id: users.id });
   if (data.roleIds.length > 0)
     await db.insert(userRoles).values(data.roleIds.map(roleId => ({ userId: user.id, roleId })));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { id: user.id };
 }
 
@@ -250,7 +269,16 @@ export async function setUserRoles(userId: string, roleIds: string[]) {
   await db.delete(userRoles).where(eq(userRoles.userId, userId));
   if (roleIds.length > 0)
     await db.insert(userRoles).values(roleIds.map(roleId => ({ userId, roleId })));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
+}
+
+export async function deleteUser(id: string) {
+  const now = new Date();
+  await db.update(users)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(and(eq(users.id, id), isNull(users.deletedAt)));
+  revalidatePath("/", "layout");
+  return { success: true };
 }
 
 export async function updateUser(id: string, data: {
@@ -259,7 +287,7 @@ export async function updateUser(id: string, data: {
   await db.update(users)
     .set({ ...data, updatedAt: new Date() })
     .where(and(eq(users.id, id), isNull(users.deletedAt)));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -270,7 +298,7 @@ export async function updateProject(id: string, data: {
   await db.update(projects)
     .set({ ...data, updatedAt: new Date() })
     .where(and(eq(projects.id, id), isNull(projects.deletedAt)));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -282,6 +310,6 @@ export async function deleteProject(id: string) {
   await db.update(projects)
     .set({ deletedAt: now, updatedAt: now })
     .where(eq(projects.id, id));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
